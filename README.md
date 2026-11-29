@@ -8,7 +8,7 @@ Mini-projet du module **AWD / MT-41 · Applications Web Distribuées** (2026-202
 
 | Membre | Microservice individuel | Partie commune |
 |---|---|---|
-|  Ferdaouas Oueslati| MS1 · Pharmacies (`pharmacy-service`) | API Gateway, Swagger |
+|  Ferdaous Oueslati| MS1 · Pharmacies (`pharmacy-service`) | API Gateway, Swagger |
 | Abdelhamid Ayadi | MS2 · Médicaments (`medicine-service`) | Keycloak, sécurité |
 | Jihed Khlifi | MS3 · Stocks (`stock-service`) | Docker, RabbitMQ, pilotage MS5 |
 | Insaf Makhloufi | MS4 · Réservations et alertes (`reservation-service`) | Eureka, Config Server |
