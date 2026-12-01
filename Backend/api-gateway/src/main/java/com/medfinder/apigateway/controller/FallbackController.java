@@ -52,4 +52,17 @@ public class FallbackController {
                         "message", "Le service Pharmacy est temporairement indisponible."
                 ));
     }
+
+    // Fallback pour Medicine Service (MS2)
+    @RequestMapping("/fallback/medicine")
+    public ResponseEntity<Map<String, String>> medicineFallback() {
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of(
+                        "service", "medicine-service",
+                        "status", "UNAVAILABLE",
+                        "message", "Le service Medicaments est temporairement indisponible."
+                ));
+    }
 }
