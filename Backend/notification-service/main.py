@@ -1,7 +1,11 @@
+import asyncio
+import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import aio_pika
 import uvicorn
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
@@ -9,6 +13,11 @@ from py_eureka_client import eureka_client
 
 PORT = int(os.getenv("PORT", "8085"))
 EUREKA = os.getenv("EUREKA_URL", "http://localhost:8761/eureka")
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+RABBITMQ_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "medfinder.events")
+RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "medfinder.notification.events")
+
+logger = logging.getLogger("notification-service")
 
 
 class Notification(BaseModel):
@@ -54,6 +63,54 @@ events = [
 ]
 
 
+async def consume_pharmacy_events():
+    while True:
+        try:
+            connection = await aio_pika.connect_robust(RABBITMQ_URL)
+            async with connection:
+                channel = await connection.channel()
+                exchange = await channel.declare_exchange(
+                    RABBITMQ_EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True
+                )
+                queue = await channel.declare_queue(RABBITMQ_QUEUE, durable=True)
+                await queue.bind(exchange, routing_key="pharmacy.#")
+                await queue.bind(exchange, routing_key="stock.#")
+                await queue.bind(exchange, routing_key="reservation.#")
+                await queue.bind(exchange, routing_key="alert.#")
+
+                async with queue.iterator() as queue_iter:
+                    async for message in queue_iter:
+                        async with message.process():
+                            payload = json.loads(message.body.decode("utf-8"))
+                            event_type = payload.get("eventType", message.routing_key)
+                            source = payload.get("source", "unknown")
+                            now = datetime.now(timezone.utc)
+
+                            events.append(Event(
+                                id=len(events) + 1,
+                                type=event_type,
+                                source=source,
+                                createdAt=now,
+                            ))
+
+                            if event_type.startswith("pharmacy."):
+                                recipient = "admin" if event_type == "pharmacy.created" else payload.get("pharmacistUsername", "pharmacist")
+                                pharmacy_name = payload.get("pharmacyName", "Pharmacie")
+                                notifications.append(Notification(
+                                    id=len(notifications) + 1,
+                                    recipient=recipient,
+                                    message=f"[{event_type}] {pharmacy_name} ({payload.get('city', '')})",
+                                    type="pharmacy",
+                                    read=False,
+                                    createdAt=now,
+                                ))
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.warning("RabbitMQ consumer error (%s), retrying in 5s...", exc)
+            await asyncio.sleep(5)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await eureka_client.init_async(
@@ -66,9 +123,15 @@ async def lifespan(app: FastAPI):
         health_check_url=f"http://localhost:{PORT}/actuator/health",
         status_page_url=f"http://localhost:{PORT}/actuator/info",
     )
+    consumer_task = asyncio.create_task(consume_pharmacy_events())
     try:
         yield
     finally:
+        consumer_task.cancel()
+        try:
+            await consumer_task
+        except asyncio.CancelledError:
+            pass
         await eureka_client.stop_async()
 
 

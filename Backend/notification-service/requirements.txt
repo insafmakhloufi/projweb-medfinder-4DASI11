@@ -1,3 +1,4 @@
 fastapi
 uvicorn[standard]
 py-eureka-client
+aio-pika
