@@ -1,25 +1,16 @@
 package com.medfinder.stock;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "eureka.client.enabled=false")   // pas de serveur Eureka pendant les tests
-@AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class ActuatorEurekaTest {
-
-    @Autowired
-    private MockMvc mvc;
+class ActuatorEurekaTest extends AbstractStockTest {
 
     @Test
     void helloEndpoint() throws Exception {
@@ -52,10 +43,10 @@ class ActuatorEurekaTest {
 
     @Test
     void actuatorLoggersChangeLevelAtRuntime() throws Exception {
-        mvc.perform(post("/actuator/loggers/com.medfinder.stock").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/actuator/loggers/com.medfinder.stock").with(user("admin1", "ADMIN")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"configuredLevel\":\"DEBUG\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/actuator/loggers/com.medfinder.stock"))
+        mvc.perform(get("/actuator/loggers/com.medfinder.stock").with(user("admin1", "ADMIN")))
                 .andExpect(jsonPath("$.configuredLevel").value("DEBUG"));
     }
 }

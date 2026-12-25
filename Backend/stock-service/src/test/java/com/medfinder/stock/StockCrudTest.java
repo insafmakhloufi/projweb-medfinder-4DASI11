@@ -1,13 +1,7 @@
 package com.medfinder.stock;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
@@ -21,42 +15,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Tests du CRUD /api/v1/stocks (chaque test est annulé à la fin grâce à @Transactional). */
-@SpringBootTest(properties = "eureka.client.enabled=false")
-@AutoConfigureMockMvc
 @Transactional
-class StockCrudTest {
-
-    private static final String URL = "/api/v1/stocks";
-
-    @Autowired
-    private MockMvc mvc;
-
-    @Autowired
-    private ObjectMapper mapper;
-
-    private String body(long pharmacyId, long medicineId, int quantity, String price, int threshold) {
-        return """
-                {"pharmacyId": %d, "medicineId": %d, "quantity": %d, "price": %s, "alertThreshold": %d}
-                """.formatted(pharmacyId, medicineId, quantity, price, threshold);
-    }
-
-    private long create(long pharmacyId, long medicineId, int quantity, String price, int threshold) throws Exception {
-        String json = mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
-                        .content(body(pharmacyId, medicineId, quantity, price, threshold)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        JsonNode node = mapper.readTree(json);
-        return node.get("id").asLong();
-    }
+class StockCrudTest extends AbstractStockTest {
 
     @Test
     void createReturns201WithLocation() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(URL).with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content(body(900, 1, 20, "3.500", 5)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString(URL + "/")))
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.pharmacyId").value(900))
+                .andExpect(jsonPath("$.medicineName").value("Médicament test"))
                 .andExpect(jsonPath("$.quantity").value(20))
                 .andExpect(jsonPath("$.price").value(3.5))
                 .andExpect(jsonPath("$.available").value(true))
@@ -66,7 +36,7 @@ class StockCrudTest {
     @Test
     void createDuplicateReturns409() throws Exception {
         create(901, 1, 10, "2.000", 3);
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(URL).with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content(body(901, 1, 5, "2.100", 3)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
@@ -75,7 +45,7 @@ class StockCrudTest {
 
     @Test
     void createInvalidReturns400WithFieldErrors() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(URL).with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"pharmacyId": 902, "quantity": -1, "price": 0, "alertThreshold": 2}
                                 """))
@@ -121,7 +91,7 @@ class StockCrudTest {
     void filterByPharmacy() throws Exception {
         create(907, 1, 3, "2.000", 1);
         create(907, 2, 3, "3.000", 1);
-        mvc.perform(get(URL).param("pharmacyId", "907"))
+        mvc.perform(get(URL).with(pharmacist()).param("pharmacyId", "907"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
     }
@@ -129,7 +99,7 @@ class StockCrudTest {
     @Test
     void patchUpdatesOnlySentFields() throws Exception {
         long id = create(908, 1, 10, "5.000", 3);
-        mvc.perform(patch(URL + "/" + id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch(URL + "/" + id).with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\": 0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(0))
@@ -141,14 +111,14 @@ class StockCrudTest {
     @Test
     void patchInvalidReturns400() throws Exception {
         long id = create(909, 1, 10, "5.000", 3);
-        mvc.perform(patch(URL + "/" + id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch(URL + "/" + id).with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\": -5}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void patchUnknownIdReturns404() throws Exception {
-        mvc.perform(patch(URL + "/999999").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch(URL + "/999999").with(pharmacist()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\": 1}"))
                 .andExpect(status().isNotFound());
     }
@@ -156,9 +126,9 @@ class StockCrudTest {
     @Test
     void deleteReturns204ThenGetReturns404() throws Exception {
         long id = create(910, 1, 1, "1.000", 0);
-        mvc.perform(delete(URL + "/" + id)).andExpect(status().isNoContent());
+        mvc.perform(delete(URL + "/" + id).with(pharmacist())).andExpect(status().isNoContent());
         mvc.perform(get(URL + "/" + id)).andExpect(status().isNotFound());
-        mvc.perform(delete(URL + "/" + id)).andExpect(status().isNotFound());
+        mvc.perform(delete(URL + "/" + id).with(pharmacist())).andExpect(status().isNotFound());
     }
 
     @Test

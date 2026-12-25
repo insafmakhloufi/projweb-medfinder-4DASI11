@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -22,6 +23,51 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleNotFound(StockNotFoundException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setTitle("Stock introuvable");
+        return pd;
+    }
+
+    /** Médicament ou pharmacie inconnus de MS2 ou MS1. */
+    @ExceptionHandler(RemoteNotFoundException.class)
+    public ProblemDetail handleRemoteNotFound(RemoteNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Ressource distante introuvable");
+        return pd;
+    }
+
+    /** MS1 ou MS2 indisponible (503) ou réponse illisible (502). */
+    @ExceptionHandler(RemoteServiceException.class)
+    public ProblemDetail handleRemoteService(RemoteServiceException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
+        pd.setTitle("Service distant indisponible");
+        return pd;
+    }
+
+    @ExceptionHandler(NotPharmacyOwnerException.class)
+    public ProblemDetail handleNotPharmacyOwner(NotPharmacyOwnerException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        pd.setTitle("Accès refusé");
+        return pd;
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ProblemDetail handleInsufficientStock(InsufficientStockException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setType(URI.create("https://medfinder.local/errors/insufficient-stock"));
+        pd.setTitle("Stock insuffisant");
+        return pd;
+    }
+
+    @ExceptionHandler(ReservationAlreadyExistsException.class)
+    public ProblemDetail handleReservationAlreadyExists(ReservationAlreadyExistsException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Commande déjà réservée");
+        return pd;
+    }
+
+    @ExceptionHandler(InvalidMovementException.class)
+    public ProblemDetail handleInvalidMovement(InvalidMovementException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        pd.setTitle("Mouvement invalide");
         return pd;
     }
 

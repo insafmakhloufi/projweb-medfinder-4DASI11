@@ -1,0 +1,33 @@
+# Outils nécessaires à stock-service (pas les microservices) : docker compose up -d
+name: medfinder-stock
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: stock_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - stock-data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    command: start-dev --http-port=8099 --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import
+
+volumes:
+  stock-data:

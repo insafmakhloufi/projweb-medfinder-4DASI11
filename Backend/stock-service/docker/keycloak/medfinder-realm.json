@@ -1,0 +1,109 @@
+{
+  "realm": "medfinder",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "PATIENT"
+      },
+      {
+        "name": "PHARMACIST"
+      },
+      {
+        "name": "ADMIN"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "medfinder-client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "medfinder-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:8083/*"
+      ],
+      "webOrigins": [
+        "+"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "pharmacien1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Pharmacien",
+      "lastName": "Un",
+      "email": "pharmacien1@medfinder.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pharmacien1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PHARMACIST"
+      ]
+    },
+    {
+      "username": "pharmacien2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Pharmacien",
+      "lastName": "Deux",
+      "email": "pharmacien2@medfinder.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pharmacien2",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PHARMACIST"
+      ]
+    },
+    {
+      "username": "patient1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Patient",
+      "lastName": "Un",
+      "email": "patient1@medfinder.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "patient1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
+    },
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Un",
+      "email": "admin1@medfinder.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    }
+  ]
+}

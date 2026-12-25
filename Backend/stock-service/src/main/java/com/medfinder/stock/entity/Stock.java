@@ -35,6 +35,10 @@ public class Stock {
     @Column(name = "medicine_id", nullable = false)
     private Long medicineId;
 
+    /** Copie du nom lu dans MS2 à l'ajout, pour afficher le stock sans rappeler MS2. */
+    @Column(name = "medicine_name", nullable = false, length = 200)
+    private String medicineName;
+
     @Column(nullable = false)
     private Integer quantity;
 
@@ -55,9 +59,11 @@ public class Stock {
     public Stock() {
     }
 
-    public Stock(Long pharmacyId, Long medicineId, Integer quantity, BigDecimal price, Integer alertThreshold) {
+    public Stock(Long pharmacyId, Long medicineId, String medicineName, Integer quantity, BigDecimal price,
+                 Integer alertThreshold) {
         this.pharmacyId = pharmacyId;
         this.medicineId = medicineId;
+        this.medicineName = medicineName;
         this.quantity = quantity;
         this.price = price;
         this.alertThreshold = alertThreshold;
@@ -100,6 +106,14 @@ public class Stock {
 
     public void setMedicineId(Long medicineId) {
         this.medicineId = medicineId;
+    }
+
+    public String getMedicineName() {
+        return medicineName;
+    }
+
+    public void setMedicineName(String medicineName) {
+        this.medicineName = medicineName;
     }
 
     public Integer getQuantity() {
