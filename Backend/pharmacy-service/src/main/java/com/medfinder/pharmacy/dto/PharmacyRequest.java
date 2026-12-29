@@ -52,9 +52,13 @@ public record PharmacyRequest(
         @Schema(description = "Indique si la pharmacie est de garde", example = "true")
         boolean onDuty,
 
-        @Schema(description = "Nom d'utilisateur du pharmacien propriétaire", example = "ferdaous")
+        @Schema(description = "Nom d'utilisateur du pharmacien propriétaire (sans chiffres)", example = "ferdaous")
         @NotBlank(message = "pharmacistUsername is required")
         @Size(max = 100, message = "pharmacistUsername must not exceed 100 characters")
+        @Pattern(
+                regexp = "^[\\p{L}][\\p{L}\\s._-]*$",
+                message = "pharmacistUsername must not contain numbers"
+        )
         String pharmacistUsername,
 
         @Schema(description = "Statut d'activation (validé par l'administrateur)", example = "true")

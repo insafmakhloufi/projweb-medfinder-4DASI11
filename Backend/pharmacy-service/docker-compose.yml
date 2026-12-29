@@ -77,6 +77,8 @@ services:
       RABBITMQ_PASSWORD: guest
       KEYCLOAK_ENABLED: "true"
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/medfinder/protocol/openid-connect/certs
+      CONFIG_SERVER_URL: ${CONFIG_SERVER_URL:-http://host.docker.internal:8888}
+      MEDICINE_SERVICE_URL: ${MEDICINE_SERVICE_URL:-http://host.docker.internal:8082}
       EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
       EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
     extra_hosts:

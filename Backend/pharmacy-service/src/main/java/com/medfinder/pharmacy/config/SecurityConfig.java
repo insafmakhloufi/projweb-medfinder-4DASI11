@@ -38,6 +38,7 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/actuator/health",
                                 "/actuator/info",
+                                "/actuator/refresh",
                                 "/api/v1/pharmacies/helloPH",
                                 "/api/v1/pharmacies/test-circuit-breaker"
                         ).permitAll()

@@ -44,9 +44,12 @@ public record PharmacyPatchRequest(
         @Schema(description = "Pharmacie de garde", example = "false")
         Boolean onDuty,
 
-        @Schema(description = "Nom d'utilisateur du pharmacien", example = "ferdaous")
+        @Schema(description = "Nom d'utilisateur du pharmacien (sans chiffres)", example = "ferdaous")
         @Size(max = 100, message = "pharmacistUsername must not exceed 100 characters")
-        @Pattern(regexp = ".*\\S.*", message = "pharmacistUsername must not be blank")
+        @Pattern(
+                regexp = "^[\\p{L}][\\p{L}\\s._-]*$",
+                message = "pharmacistUsername must not be blank and must not contain numbers"
+        )
         String pharmacistUsername,
 
         @Schema(description = "Statut actif / validé", example = "true")

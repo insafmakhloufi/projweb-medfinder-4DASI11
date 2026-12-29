@@ -69,6 +69,29 @@ class PharmacyControllerValidationTest {
     }
 
     @Test
+    void createPharmacy_rejectsNumericPharmacistUsername() throws Exception {
+        String invalidJson = """
+                {
+                  "name": "Pharmacie Centrale",
+                  "address": "12 Rue Test",
+                  "city": "Tunis",
+                  "phone": "71123456",
+                  "latitude": 36.80,
+                  "longitude": 10.18,
+                  "onDuty": true,
+                  "pharmacistUsername": "12345"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/pharmacies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.pharmacistUsername").exists());
+    }
+
+    @Test
     void addSchedule_rejectsInvalidDayAndEmptyBody() throws Exception {
         mockMvc.perform(post("/api/v1/pharmacies/1/schedules")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_PHARMACIST")))
