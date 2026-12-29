@@ -4,6 +4,8 @@ import com.medfinder.stock.dto.StockMovementRequest;
 import com.medfinder.stock.dto.StockMovementResponse;
 import com.medfinder.stock.service.StockMovementService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -39,6 +41,12 @@ public class StockMovementController {
     }
 
     @Operation(summary = "Réapprovisionner (publie stock.replenished)")
+    @ApiResponse(responseCode = "201", description = "Mouvement enregistré")
+    @ApiResponse(responseCode = "400", description = "Données invalides", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Mauvais rôle, ou pharmacie d'un autre pharmacien", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Ligne de stock introuvable", content = @Content)
+    @ApiResponse(responseCode = "503", description = "Service distant indisponible", content = @Content)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StockMovementResponse restock(@PathVariable Long id, @Valid @RequestBody StockMovementRequest request,
@@ -47,6 +55,11 @@ public class StockMovementController {
     }
 
     @Operation(summary = "Historique, du plus récent au plus ancien")
+    @ApiResponse(responseCode = "200", description = "Liste des mouvements")
+    @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Mauvais rôle, ou pharmacie d'un autre pharmacien", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Ligne de stock introuvable", content = @Content)
+    @ApiResponse(responseCode = "503", description = "Service distant indisponible", content = @Content)
     @GetMapping
     public List<StockMovementResponse> history(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return movementService.history(id, jwt.getClaimAsString("preferred_username"));
