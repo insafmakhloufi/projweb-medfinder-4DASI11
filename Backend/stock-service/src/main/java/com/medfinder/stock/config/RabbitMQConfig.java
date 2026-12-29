@@ -8,11 +8,12 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * MS3 publie stock.replenished et consomme stock.released.
+ * MS3 publie stock.replenished et consomme stock.released (MS4) et pharmacy.# (MS1).
  * Le consommateur déclare sa queue : MS4 et MS5 déclarent les leurs, liées au même exchange.
  */
 @Configuration
@@ -23,6 +24,10 @@ public class RabbitMQConfig {
     public static final String STOCK_RELEASED = "stock.released";
     public static final String RELEASED_QUEUE = "stock-service.stock-released";
     public static final String RELEASED_DLQ = RELEASED_QUEUE + ".dlq";
+    public static final String PHARMACY_ROUTING_PATTERN = "pharmacy.#";
+
+    @Value("${app.rabbitmq.pharmacy-queue:medfinder.stock.pharmacy.events}")
+    private String pharmacyQueueName;
 
     @Bean
     TopicExchange eventsExchange() {
@@ -48,7 +53,17 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(releasedQueue()).to(eventsExchange()).with(STOCK_RELEASED);
     }
 
-    /** Messages en JSON. */
+    @Bean
+    Queue stockPharmacyEventsQueue() {
+        return new Queue(pharmacyQueueName, true);
+    }
+
+    @Bean
+    Binding stockPharmacyEventsBinding() {
+        return BindingBuilder.bind(stockPharmacyEventsQueue()).to(eventsExchange()).with(PHARMACY_ROUTING_PATTERN);
+    }
+
+    /** Messages en JSON ; le type vient de la méthode @RabbitListener. */
     @Bean
     MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
         return new Jackson2JsonMessageConverter(objectMapper);

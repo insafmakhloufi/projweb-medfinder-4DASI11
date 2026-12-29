@@ -31,7 +31,7 @@ Un patient cherche un médicament : MedFinder lui indique les pharmacies proches
 | eureka-server | Découverte des services | 8761 | – |
 | config-server | Configuration centralisée | 8888 | – |
 | Keycloak | Authentification, rôles PATIENT / PHARMACIST / ADMIN | 8180 | – |
-| pharmacy-service (MS1) | Pharmacies, gardes, recherche par distance | 8081 | H2 |
+| pharmacy-service (MS1) | Pharmacies, gardes, recherche par distance | 8081 | MySQL |
 | medicine-service (MS2) | Catalogue, catégories, génériques | 8082 | H2 |
 | stock-service (MS3) | Stocks par pharmacie, réservation d'unités | 8083 | H2 |
 | reservation-service (MS4) | Réservations, alertes de retour en stock | 8084 | MySQL |

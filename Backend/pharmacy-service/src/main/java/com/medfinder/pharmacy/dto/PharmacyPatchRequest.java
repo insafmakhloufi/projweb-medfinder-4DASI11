@@ -1,0 +1,55 @@
+package com.medfinder.pharmacy.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+@Schema(description = "Requête de mise à jour partielle d'une pharmacie (seuls les champs fournis sont modifiés)")
+public record PharmacyPatchRequest(
+        @Schema(description = "Nom de la pharmacie", example = "Pharmacie Centrale")
+        @Size(max = 150, message = "name must not exceed 150 characters")
+        @Pattern(regexp = ".*\\S.*", message = "name must not be blank")
+        String name,
+
+        @Schema(description = "Adresse complète", example = "12 Avenue Habib Bourguiba")
+        @Size(max = 255, message = "address must not exceed 255 characters")
+        @Pattern(regexp = ".*\\S.*", message = "address must not be blank")
+        String address,
+
+        @Schema(description = "Ville", example = "Tunis")
+        @Size(max = 100, message = "city must not exceed 100 characters")
+        @Pattern(regexp = ".*\\S.*", message = "city must not be blank")
+        String city,
+
+        @Schema(description = "Numéro de téléphone", example = "71123456")
+        @Size(max = 30, message = "phone must not exceed 30 characters")
+        @Pattern(
+                regexp = "^\\+?[0-9\\s-]{8,20}$",
+                message = "phone must contain 8 to 20 digits (optional leading +, spaces or dashes)"
+        )
+        String phone,
+
+        @Schema(description = "Latitude GPS (-90 à 90)", example = "36.8008")
+        @DecimalMin(value = "-90.0", message = "latitude must be >= -90.0")
+        @DecimalMax(value = "90.0", message = "latitude must be <= 90.0")
+        Double latitude,
+
+        @Schema(description = "Longitude GPS (-180 à 180)", example = "10.1815")
+        @DecimalMin(value = "-180.0", message = "longitude must be >= -180.0")
+        @DecimalMax(value = "180.0", message = "longitude must be <= 180.0")
+        Double longitude,
+
+        @Schema(description = "Pharmacie de garde", example = "false")
+        Boolean onDuty,
+
+        @Schema(description = "Nom d'utilisateur du pharmacien", example = "ferdaous")
+        @Size(max = 100, message = "pharmacistUsername must not exceed 100 characters")
+        @Pattern(regexp = ".*\\S.*", message = "pharmacistUsername must not be blank")
+        String pharmacistUsername,
+
+        @Schema(description = "Statut actif / validé", example = "true")
+        Boolean active
+) {
+}

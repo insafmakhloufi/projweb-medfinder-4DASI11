@@ -1,9 +1,9 @@
-﻿# pharmacy-service
+# pharmacy-service
 **MS1 Â· Pharmacies** Â· Microservice individuel
 
 | Responsable | Port | Base |
 |---|---|---|
-| Ferdaous Oueslati | 8081 | H2 |
+| Ferdaous Oueslati | 8081 | MySQL |
 
 ## RÃ´le
 Pharmacies (adresse, horaires, position), pharmacies de garde, recherche par distance, validation par l'administrateur.
@@ -32,7 +32,7 @@ Pharmacies (adresse, horaires, position), pharmacies de garde, recherche par dis
 ## Initialisation
 CrÃ©er le projet sur https://start.spring.io : Maven, Java 17, Spring Boot 3.x, group `com.medfinder`, artifact `pharmacy-service`.
 
-DÃ©pendances : Spring Web, Spring Data JPA, H2 Database, Validation, Eureka Discovery Client, Config Client, OAuth2 Resource Server.
+DÃ©pendances : Spring Web, Spring Data JPA, MySQL Driver, Validation, Eureka Discovery Client, Config Client, OAuth2 Resource Server.
 
 Dans `application.properties` : `spring.application.name=pharmacy-service`, `server.port=8081`, `spring.config.import=optional:configserver:http://localhost:8888`.
 
