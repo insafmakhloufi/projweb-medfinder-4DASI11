@@ -26,13 +26,8 @@ public class OpenApiConfig {
                         .description("API REST des réservations, codes de retrait et alertes de retour en stock.")
                         .contact(new Contact()
                                 .name("Insaf Makhloufi — Groupe Gen Z (4DASI11)")))
-                .servers(List.of(
-                        new Server()
-                                .url("http://localhost:8084")
-                                .description("Accès direct (reservation-service)"),
-                        new Server()
-                                .url("http://localhost:8086")
-                                .description("Via API Gateway")))
+                // Adresse relative : "Try it out" passe par la Gateway si Swagger est ouvert depuis la Gateway
+                .servers(List.of(new Server().url("/").description("Adresse actuelle")))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
                                 .name(SECURITY_SCHEME_NAME)
