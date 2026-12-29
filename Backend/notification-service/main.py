@@ -2,14 +2,12 @@ import asyncio
 import json
 import logging
 import os
-import urllib.error
-import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import aio_pika
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
 from py_eureka_client import eureka_client
 
@@ -18,7 +16,6 @@ EUREKA = os.getenv("EUREKA_URL", "http://localhost:8761/eureka")
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
 RABBITMQ_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "medfinder.events")
 RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "medfinder.notification.events")
-PHARMACY_SERVICE_URL = os.getenv("PHARMACY_SERVICE_URL", "http://localhost:8081")
 
 logger = logging.getLogger("notification-service")
 
@@ -205,78 +202,6 @@ async def health() -> dict[str, str]:
 @app.get("/actuator/info", tags=["Actuator"], summary="Identifier le service")
 async def info() -> dict[str, dict[str, str]]:
     return {"app": {"name": "notification-service", "version": "1.0.0", "team": "GenerationZ"}}
-
-
-def _fetch_pharmacy_sync(path: str, auth_header: str | None) -> dict:
-    url = f"{PHARMACY_SERVICE_URL.rstrip('/')}{path}"
-    headers = {"Accept": "application/json"}
-    if auth_header:
-        headers["Authorization"] = auth_header
-    req = urllib.request.Request(url, headers=headers, method="GET")
-    with urllib.request.urlopen(req, timeout=3.0) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
-@app.get(
-    "/api/v1/notifications/sync/pharmacy-health",
-    tags=["Communication Synchrone"],
-    summary="Tester la communication synchrone MS5 -> MS1 (pharmacy-service)",
-)
-async def check_pharmacy_health_sync() -> dict:
-    try:
-        data = await asyncio.to_thread(_fetch_pharmacy_sync, "/api/v1/pharmacies/helloPH", None)
-        return {
-            "source": "notification-service",
-            "target": "pharmacy-service",
-            "communication": "SYNCHRONOUS (REST)",
-            "status": "UP",
-            "pharmacyServiceResponse": data,
-        }
-    except Exception as exc:
-        return {
-            "source": "notification-service",
-            "target": "pharmacy-service",
-            "communication": "SYNCHRONOUS (REST)",
-            "status": "DEGRADED",
-            "message": f"pharmacy-service indisponible: {exc}",
-        }
-
-
-@app.get(
-    "/api/v1/notifications/pharmacy/{pharmacy_id}",
-    tags=["Communication Synchrone"],
-    summary="Récupérer une pharmacie depuis MS1 en synchrone (Conversation -> Pharmacy)",
-)
-async def get_pharmacy_sync(pharmacy_id: int, request: Request) -> dict:
-    auth_header = request.headers.get("authorization")
-    try:
-        data = await asyncio.to_thread(_fetch_pharmacy_sync, f"/api/v1/pharmacies/{pharmacy_id}", auth_header)
-        return {
-            "source": "notification-service",
-            "target": "pharmacy-service",
-            "communication": "SYNCHRONOUS (REST)",
-            "status": "OK",
-            "pharmacy": data,
-        }
-    except urllib.error.HTTPError as exc:
-        return {
-            "source": "notification-service",
-            "target": "pharmacy-service",
-            "communication": "SYNCHRONOUS (REST)",
-            "status": "DEGRADED",
-            "pharmacyId": pharmacy_id,
-            "httpStatus": exc.code,
-            "message": f"Erreur HTTP {exc.code} lors de l'appel à pharmacy-service",
-        }
-    except Exception as exc:
-        return {
-            "source": "notification-service",
-            "target": "pharmacy-service",
-            "communication": "SYNCHRONOUS (REST)",
-            "status": "DEGRADED",
-            "pharmacyId": pharmacy_id,
-            "message": f"pharmacy-service indisponible: {exc}",
-        }
 
 
 if __name__ == "__main__":

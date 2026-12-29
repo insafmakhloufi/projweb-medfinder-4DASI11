@@ -10,7 +10,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  */
 @SpringBootApplication //démarre l'application Spring Boot
 @EnableDiscoveryClient   // client Eureka (facultatif avec la dépendance, gardé pour la lisibilité)
-@EnableFeignClients
+@EnableFeignClients     // clients OpenFeign vers MS1 et MS2
 public class StockServiceApplication {
 
     public static void main(String[] args) {

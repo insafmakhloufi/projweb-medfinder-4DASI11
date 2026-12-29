@@ -229,6 +229,73 @@ Démarrer les applications dans IntelliJ IDEA :
 Pour tester le Load Balancing, démarrer également
 la deuxième instance du Stock-service sur le port 8093.
 
+## 13. CRUD du stock (semaine 5)
+
+### Modèle
+
+Entité `Stock` (table `stocks`) : `id`, `pharmacyId` (MS1), `medicineId` (MS2),
+`quantity`, `price` (3 décimales), `alertThreshold`, `createdAt`, `updatedAt`.
+Le couple (`pharmacyId`, `medicineId`) est unique. La réponse ajoute
+`available` (quantité > 0) et `lowStock` (quantité <= seuil).
+
+Organisation du code : `entity` → `repository` → `service` → `controller`,
+avec des DTO (`StockRequest`, `StockUpdateRequest`, `StockResponse`) et
+un `GlobalExceptionHandler` qui renvoie les erreurs au format Problem Details.
+
+### Endpoints
+
+| Verbe | Endpoint | Rôle | Codes |
+|---|---|---|---|
+| GET | `/api/v1/stocks?medicineId=` | Disponibilité d'un médicament (prix croissant) | 200 |
+| GET | `/api/v1/stocks?pharmacyId=` | Stock d'une pharmacie | 200 |
+| GET | `/api/v1/stocks/{id}` | Détail d'une ligne de stock | 200, 404 |
+| POST | `/api/v1/stocks` | Ajouter un médicament au stock | 201, 400, 409 |
+| PATCH | `/api/v1/stocks/{id}` | Modifier quantité, prix ou seuil | 200, 400, 404 |
+| DELETE | `/api/v1/stocks/{id}` | Supprimer une ligne de stock | 204, 404 |
+
+### Exemples (via la Gateway, port 8086)
+
+```http
+POST http://localhost:8086/api/v1/stocks
+Content-Type: application/json
+
+{ "pharmacyId": 4, "medicineId": 2, "quantity": 25, "price": 4.750, "alertThreshold": 5 }
+```
+
+```http
+PATCH http://localhost:8086/api/v1/stocks/1
+Content-Type: application/json
+
+{ "quantity": 60 }
+```
+
+Erreur 409 (le médicament est déjà dans le stock de cette pharmacie) :
+
+```json
+{
+  "type": "about:blank",
+  "title": "Stock déjà existant",
+  "status": 409,
+  "detail": "Ce médicament (medicineId=1) est déjà dans le stock de la pharmacie (pharmacyId=1). ...",
+  "instance": "/api/v1/stocks"
+}
+```
+
+### Données de démonstration
+
+`src/main/resources/data.sql` charge 6 lignes au démarrage (pharmacies 1 à 3,
+médicaments 1 à 3). Console H2 : http://localhost:8083/h2-console
+(JDBC URL `jdbc:h2:mem:stock_db`, utilisateur `sa`, sans mot de passe).
+
+### Tests
+
+`StockCrudTest` (13 tests MockMvc) couvre la création, les doublons (409),
+la validation (400), la lecture, les filtres, la modification partielle
+et la suppression. Lancement : `mvn test`.
+
+À venir : vérification de la pharmacie et du médicament via OpenFeign (semaine 6),
+mouvements de stock et réservation atomique des unités.
+
 ## Conclusion
 
 L'intégration du Stock-service dans l'architecture
