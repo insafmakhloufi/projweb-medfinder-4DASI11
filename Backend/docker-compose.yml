@@ -57,6 +57,19 @@ services:
       timeout: 5s
       retries: 12
 
+  mongo:
+    image: mongo:7
+    container_name: medfinder-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: medfinder-rabbitmq
@@ -88,6 +101,8 @@ services:
     build: ./eureka-server
     image: ${DOCKERHUB_USER:-medfinder}/eureka-server:1.0
     container_name: medfinder-eureka-server
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xmx256m
     ports:
       - "8761:8761"
     restart: on-failure
@@ -103,9 +118,43 @@ services:
       eureka-server:
         condition: service_started
     environment:
+      - JAVA_TOOL_OPTIONS=-Xmx300m
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
 
   # ================= Microservices =================
+  pharmacy-service:
+    build: ./pharmacy-service
+    image: ${DOCKERHUB_USER:-medfinder}/pharmacy-service:1.0
+    container_name: medfinder-pharmacy-service
+    ports:
+      - "8081:8081"
+    restart: on-failure
+    depends_on:
+      mysqldb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xmx300m
+      - EUREKA_URL=http://eureka-server:8761/eureka/
+      # même serveur MySQL que reservation-service, mais une base séparée : pharmacy_db
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/pharmacy_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - DB_USERNAME=root
+      - DB_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
+      - RABBITMQ_HOST=rabbitmq
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+      # pharmacies de démo, chargées après la création des tables
+      - SPRING_JPA_DEFERDATASOURCEINITIALIZATION=true
+      - SPRING_SQL_INIT_MODE=always
+      - SPRING_SQL_INIT_ENCODING=UTF-8
+      - SPRING_SQL_INIT_DATALOCATIONS=file:/data/pharmacies.sql
+    volumes:
+      - ./docker/pharmacies.sql:/data/pharmacies.sql:ro
+
   medicine-service:
     build: ./medicine-service
     image: ${DOCKERHUB_USER:-medfinder}/medicine-service:1.0
@@ -121,6 +170,7 @@ services:
       eureka-server:
         condition: service_started
     environment:
+      - JAVA_TOOL_OPTIONS=-Xmx300m
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
       - SPRING_DATASOURCE_URL=jdbc:postgresql://medicine-db:5432/medicine_db
       - SPRING_DATASOURCE_USERNAME=postgres
@@ -146,6 +196,7 @@ services:
       eureka-server:
         condition: service_started
     environment:
+      - JAVA_TOOL_OPTIONS=-Xmx300m
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/stock_db
       - SPRING_DATASOURCE_USERNAME=postgres
@@ -154,8 +205,8 @@ services:
       # issuer = adresse où Postman demande le jeton ; jwk-set = même Keycloak, vu depuis le réseau Docker
       - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
-      # demo : MS1 et MS2 sont simulés. Mettre MEDFINDER_PROFILE=default quand ils seront ajoutés ici
-      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-demo}
+      # default : appelle les vrais MS1 et MS2 via Eureka ; MEDFINDER_PROFILE=demo les simule
+      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-default}
 
   reservation-service:
     build: ./reservation-service
@@ -174,6 +225,7 @@ services:
       eureka-server:
         condition: service_started
     environment:
+      - JAVA_TOOL_OPTIONS=-Xmx300m
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
       - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/reservation_db?useSSL=false&allowPublicKeyRetrieval=true
       - SPRING_DATASOURCE_USERNAME=root
@@ -182,10 +234,46 @@ services:
       # issuer = adresse où Postman demande le jeton ; jwk-set = même Keycloak, vu depuis le réseau Docker
       - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
-      # demo : MS1 et MS2 sont simulés. Mettre MEDFINDER_PROFILE=default quand ils seront ajoutés ici
-      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-demo}
+      # default : appelle les vrais MS1 et MS2 via Eureka ; MEDFINDER_PROFILE=demo les simule
+      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-default}
+
+  # Microservice commun : Python, FastAPI et MongoDB
+  notification-service:
+    build: ./notification-service
+    image: ${DOCKERHUB_USER:-medfinder}/notification-service:1.0
+    container_name: medfinder-notification-service
+    ports:
+      - "8085:8085"
+    restart: on-failure
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - INSTANCE_HOST=notification-service
+      - MONGO_URL=mongodb://mongo:27017
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+      - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+
+  # ================= Interface web =================
+  # nginx sert l'application React et transmet /api à la Gateway
+  frontend:
+    build: ../Frontend
+    image: ${DOCKERHUB_USER:-medfinder}/frontend:1.0
+    container_name: medfinder-frontend
+    ports:
+      - "5173:80"
+    restart: on-failure
+    depends_on:
+      - api-gateway
 
 volumes:
   postgres_data:
   mysql_data:
   medicine_data:
+  mongo_data:

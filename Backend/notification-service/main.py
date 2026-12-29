@@ -1,208 +1,301 @@
+"""MS5 - Notifications, messagerie, journal d'événements et statistiques (FastAPI + MongoDB)."""
 import asyncio
-import json
 import logging
-import os
+import socket
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 
-import aio_pika
 import uvicorn
-from fastapi import FastAPI, HTTPException, Response
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field, field_validator
 from py_eureka_client import eureka_client
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
-PORT = int(os.getenv("PORT", "8085"))
-EUREKA = os.getenv("EUREKA_URL", "http://localhost:8761/eureka")
-RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
-RABBITMQ_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "medfinder.events")
-RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "medfinder.notification.events")
+import config
+import pharmacies
+from database import add_notification, create_indexes, db, now, object_id, to_api
+from events import consume
+from security import User, admin, current_user
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("notification-service")
 
 
+# ---------------------------------------------------------------- Modèles (diagramme de classes)
 class Notification(BaseModel):
-    id: int
+    id: str
     recipient: str
-    message: str
     type: str
+    title: str
+    message: str
     read: bool
     createdAt: datetime
+    conversationId: str | None = None
 
 
-class Event(BaseModel):
-    id: int
-    type: str
+class Conversation(BaseModel):
+    id: str
+    patientUsername: str
+    pharmacistUsername: str
+    pharmacyId: int
+    pharmacyName: str | None = None
+    lastMessageAt: datetime
+    unread: int = 0
+
+
+class Message(BaseModel):
+    id: str
+    conversationId: str
+    sender: str
+    content: str
+    sentAt: datetime
+    read: bool
+
+
+class EventLog(BaseModel):
+    id: str
+    eventType: str
     source: str
-    createdAt: datetime
+    payload: dict
+    receivedAt: datetime
 
 
 class Statistics(BaseModel):
-    total: int
-    read: int
+    notifications: int
     unread: int
+    conversations: int
+    messages: int
     events: int
+    eventsByType: dict[str, int]
+
+
+class MessageRequest(BaseModel):
+    content: str = Field(max_length=1000, examples=["Bonjour, êtes-vous ouverts dimanche ?"])
+
+    @field_validator("content")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("content est obligatoire")
+        return value.strip()
+
+
+class ConversationRequest(MessageRequest):
+    pharmacyId: int = Field(examples=[1])
 
 
 class ErrorResponse(BaseModel):
     detail: str
 
 
-created_at = datetime(2025, 10, 1, tzinfo=timezone.utc)
-notifications = [
-    Notification(id=1, recipient="patient-1", message="Réservation confirmée",
-                 type="reservation", read=False, createdAt=created_at),
-    Notification(id=2, recipient="patient-2", message="Médicament disponible",
-                 type="stock", read=False, createdAt=created_at),
-    Notification(id=3, recipient="patient-1", message="Réservation retirée",
-                 type="reservation", read=True, createdAt=created_at),
-]
-events = [
-    Event(id=1, type="reservation_confirmed", source="reservation-service", createdAt=created_at),
-    Event(id=2, type="stock_updated", source="stock-service", createdAt=created_at),
-    Event(id=3, type="reservation_collected", source="reservation-service", createdAt=created_at),
-]
-
-
-async def consume_pharmacy_events():
+# ---------------------------------------------------------------- Démarrage et arrêt
+async def register_in_eureka() -> None:
+    """Eureka peut démarrer après nous : on réessaie toutes les 5 secondes."""
     while True:
         try:
-            connection = await aio_pika.connect_robust(RABBITMQ_URL)
-            async with connection:
-                channel = await connection.channel()
-                exchange = await channel.declare_exchange(
-                    RABBITMQ_EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True
-                )
-                queue = await channel.declare_queue(RABBITMQ_QUEUE, durable=True)
-                await queue.bind(exchange, routing_key="pharmacy.#")
-                await queue.bind(exchange, routing_key="stock.#")
-                await queue.bind(exchange, routing_key="reservation.#")
-                await queue.bind(exchange, routing_key="alert.#")
-
-                async with queue.iterator() as queue_iter:
-                    async for message in queue_iter:
-                        async with message.process():
-                            payload = json.loads(message.body.decode("utf-8"))
-                            event_type = payload.get("eventType", message.routing_key)
-                            source = payload.get("source", "unknown")
-                            now = datetime.now(timezone.utc)
-
-                            events.append(Event(
-                                id=len(events) + 1,
-                                type=event_type,
-                                source=source,
-                                createdAt=now,
-                            ))
-
-                            if event_type.startswith("pharmacy."):
-                                recipient = "admin" if event_type == "pharmacy.created" else payload.get("pharmacistUsername", "pharmacist")
-                                pharmacy_name = payload.get("pharmacyName", "Pharmacie")
-                                notifications.append(Notification(
-                                    id=len(notifications) + 1,
-                                    recipient=recipient,
-                                    message=f"[{event_type}] {pharmacy_name} ({payload.get('city', '')})",
-                                    type="pharmacy",
-                                    read=False,
-                                    createdAt=now,
-                                ))
-        except asyncio.CancelledError:
-            break
-        except Exception as exc:
-            logger.warning("RabbitMQ consumer error (%s), retrying in 5s...", exc)
+            await eureka_client.init_async(
+                eureka_server=config.EUREKA_URL,
+                app_name="notification-service",
+                instance_id=f"notification-service:{config.PORT}",
+                instance_host=config.INSTANCE_HOST,
+                instance_ip=socket.gethostbyname(config.INSTANCE_HOST),
+                instance_port=config.PORT,
+                health_check_url=f"http://{config.INSTANCE_HOST}:{config.PORT}/actuator/health",
+                status_page_url=f"http://{config.INSTANCE_HOST}:{config.PORT}/actuator/info",
+            )
+            logger.info("Enregistré dans Eureka")
+            return
+        except Exception as ex:
+            logger.warning("Eureka indisponible (%s), nouvel essai dans 5 s", ex)
             await asyncio.sleep(5)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    await eureka_client.init_async(
-        eureka_server=EUREKA,
-        app_name="notification-service",
-        instance_id=f"notification-service:{PORT}",
-        instance_host="localhost",
-        instance_ip="127.0.0.1",
-        instance_port=PORT,
-        health_check_url=f"http://localhost:{PORT}/actuator/health",
-        status_page_url=f"http://localhost:{PORT}/actuator/info",
-    )
-    consumer_task = asyncio.create_task(consume_pharmacy_events())
+async def lifespan(_: FastAPI):
+    await asyncio.to_thread(create_indexes)
+    tasks = [asyncio.create_task(register_in_eureka()), asyncio.create_task(consume())]
+    yield
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     try:
-        yield
-    finally:
-        consumer_task.cancel()
-        try:
-            await consumer_task
-        except asyncio.CancelledError:
-            pass
         await eureka_client.stop_async()
+    except Exception as ex:
+        logger.warning("Désinscription d'Eureka impossible : %s", ex)
 
 
 app = FastAPI(
-    title="Notification Service",
-    version="1.0.0",
-    description="MS5 - Notifications, evenements et statistiques",
+    title="MedFinder — MS5 Notification Service API",
+    version="2.0.0",
+    description="Notifications, messagerie, journal des événements et statistiques.",
     openapi_url="/v3/api-docs",
     docs_url="/swagger-ui.html",
     lifespan=lifespan,
 )
 
 
-@app.get("/api/v1/notifications/hello", tags=["Notifications"], summary="Identifier l’instance")
-async def hello() -> dict[str, str]:
-    return {"message": "hello I'm notification-service", "port": str(PORT)}
+@app.exception_handler(PyMongoError)
+async def mongo_unavailable(_, ex: PyMongoError):
+    logger.error("MongoDB : %s", ex)
+    return Response('{"detail":"La base de données est indisponible."}', 503, media_type="application/json")
 
 
-@app.get("/api/v1/notifications", tags=["Notifications"], summary="Lister les notifications")
-async def list_notifications(read: bool | None = None) -> list[Notification]:
-    return [notification for notification in notifications if read is None or notification.read == read]
+def errors(*codes: int) -> dict:
+    texts = {401: "Jeton absent ou invalide", 403: "Accès interdit", 404: "Ressource introuvable",
+             503: "Service distant indisponible"}
+    return {code: {"model": ErrorResponse, "description": texts[code]} for code in codes}
 
 
-@app.patch(
-    "/api/v1/notifications/{id}",
-    tags=["Notifications"],
-    summary="Marquer une notification comme lue",
-    responses={404: {"model": ErrorResponse, "description": "Notification introuvable"}},
-)
-async def mark_notification_read(id: int) -> Notification:
-    for notification in notifications:
-        if notification.id == id:
-            notification.read = True
-            return notification
-    raise HTTPException(status_code=404, detail="Notification introuvable")
+# ---------------------------------------------------------------- Notifications
+def recipients(user: User) -> list[str]:
+    return [user.username, "role:ADMIN"] if user.has_role("ADMIN") else [user.username]
 
 
-@app.patch(
-    "/api/v1/notifications",
-    tags=["Notifications"],
-    summary="Marquer toutes les notifications comme lues",
-    status_code=204,
-    response_class=Response,
-)
-async def mark_all_notifications_read() -> Response:
-    for notification in notifications:
-        notification.read = True
-    return Response(status_code=204)
+@app.get("/api/v1/notifications/hello", tags=["Notifications"], summary="Vérifier que le service répond")
+def hello() -> dict[str, str]:
+    return {"message": "hello I'm notification-service", "port": str(config.PORT)}
 
 
-@app.get("/api/v1/events", tags=["Événements"], summary="Lister les événements")
-async def list_events(type: str | None = None) -> list[Event]:
-    return [event for event in events if not type or event.type == type]
+@app.get("/api/v1/notifications", tags=["Notifications"], summary="Mes notifications, de la plus récente à la plus ancienne",
+         responses=errors(401))
+async def list_notifications(read: bool | None = None, user: User = Depends(current_user)) -> list[Notification]:
+    if user.has_role("PHARMACIST"):
+        await pharmacies.claim_notifications(user.username, user.token)
+    query = {"recipient": {"$in": recipients(user)}}
+    if read is not None:
+        query["read"] = read
+    return [to_api(n) for n in db.notifications.find(query).sort("createdAt", -1).limit(100)]
 
 
-@app.get("/api/v1/statistics", tags=["Statistiques"], summary="Consulter les statistiques")
-async def statistics() -> Statistics:
-    total = len(notifications)
-    read = sum(notification.read for notification in notifications)
-    return Statistics(total=total, read=read, unread=total - read, events=len(events))
+@app.patch("/api/v1/notifications/{id}", tags=["Notifications"], summary="Marquer une notification comme lue",
+           responses=errors(401, 404))
+def mark_read(id: str, user: User = Depends(current_user)) -> Notification:
+    updated = db.notifications.find_one_and_update(
+        {"_id": object_id(id), "recipient": {"$in": recipients(user)}}, {"$set": {"read": True}},
+        return_document=ReturnDocument.AFTER)
+    if updated is None:
+        raise HTTPException(404, "Notification introuvable")
+    return to_api(updated)
 
 
-@app.get("/actuator/health", tags=["Actuator"], summary="Consulter l’état du service")
-async def health() -> dict[str, str]:
+@app.patch("/api/v1/notifications", tags=["Notifications"], summary="Marquer toutes mes notifications comme lues",
+           status_code=204, response_class=Response, responses=errors(401))
+def mark_all_read(user: User = Depends(current_user)) -> None:
+    db.notifications.update_many({"recipient": {"$in": recipients(user)}}, {"$set": {"read": True}})
+
+
+@app.delete("/api/v1/notifications/{id}", tags=["Notifications"], summary="Supprimer une notification",
+            status_code=204, response_class=Response, responses=errors(401, 404))
+def delete_notification(id: str, user: User = Depends(current_user)) -> None:
+    result = db.notifications.delete_one({"_id": object_id(id), "recipient": {"$in": recipients(user)}})
+    if result.deleted_count == 0:
+        raise HTTPException(404, "Notification introuvable")
+
+
+# ---------------------------------------------------------------- Messagerie
+def get_conversation(id: str, user: User) -> dict:
+    """404 si elle n'existe pas, 403 si l'utilisateur n'y participe pas (diagramme de séquence)."""
+    conversation = db.conversations.find_one({"_id": object_id(id)})
+    if conversation is None:
+        raise HTTPException(404, "Conversation introuvable")
+    if user.username not in (conversation["patientUsername"], conversation["pharmacistUsername"]):
+        raise HTTPException(403, "Vous ne participez pas à cette conversation.")
+    return conversation
+
+
+def view(conversation: dict, user: User) -> dict:
+    result = to_api(conversation)
+    result["unread"] = db.messages.count_documents(
+        {"conversationId": result["id"], "sender": {"$ne": user.username}, "read": False})
+    return result
+
+
+def add_message(conversation: dict, sender: str, content: str) -> dict:
+    conversation_id = str(conversation["_id"])
+    message = {"conversationId": conversation_id, "sender": sender, "content": content, "sentAt": now(), "read": False}
+    db.messages.insert_one(message)
+    db.conversations.update_one({"_id": conversation["_id"]}, {"$set": {"lastMessageAt": message["sentAt"]}})
+    from_patient = sender == conversation["patientUsername"]
+    add_notification(conversation["pharmacistUsername"] if from_patient else conversation["patientUsername"],
+                     "message.received", "Nouveau message",
+                     f"{sender if from_patient else conversation['pharmacyName']} vous a écrit.",
+                     conversation_id=conversation_id)
+    return message
+
+
+@app.get("/api/v1/conversations", tags=["Messagerie"], summary="Mes conversations", responses=errors(401))
+def list_conversations(user: User = Depends(current_user)) -> list[Conversation]:
+    query = {"$or": [{"patientUsername": user.username}, {"pharmacistUsername": user.username}]}
+    return [view(c, user) for c in db.conversations.find(query).sort("lastMessageAt", -1)]
+
+
+@app.post("/api/v1/conversations", tags=["Messagerie"], status_code=201, responses=errors(401, 403, 404, 503),
+          summary="Écrire à une pharmacie (PATIENT) : ouvre la conversation, ou continue celle qui existe")
+async def open_conversation(request: ConversationRequest, user: User = Depends(current_user)) -> Conversation:
+    if not user.has_role("PATIENT"):
+        raise HTTPException(403, "Réservé au rôle PATIENT")
+    key = {"patientUsername": user.username, "pharmacyId": request.pharmacyId}
+    conversation = db.conversations.find_one(key)
+    if conversation is None:
+        pharmacy = await pharmacies.find(request.pharmacyId, user.token)
+        try:
+            db.conversations.insert_one({**key, "pharmacistUsername": pharmacy["pharmacist"],
+                                         "pharmacyName": pharmacy["name"], "lastMessageAt": now()})
+        except DuplicateKeyError:
+            pass  # créée au même moment par une autre requête
+        conversation = db.conversations.find_one(key)
+    add_message(conversation, user.username, request.content)
+    return view(db.conversations.find_one(key), user)
+
+
+@app.get("/api/v1/conversations/{id}/messages", tags=["Messagerie"], responses=errors(401, 403, 404),
+         summary="Lire une conversation (marque les messages reçus comme lus)")
+def list_messages(id: str, user: User = Depends(current_user)) -> list[Message]:
+    get_conversation(id, user)
+    db.messages.update_many({"conversationId": id, "sender": {"$ne": user.username}}, {"$set": {"read": True}})
+    return [to_api(m) for m in db.messages.find({"conversationId": id}).sort("sentAt", 1)]
+
+
+@app.post("/api/v1/conversations/{id}/messages", tags=["Messagerie"], status_code=201,
+          summary="Répondre dans une conversation", responses=errors(401, 403, 404))
+def send_message(id: str, request: MessageRequest, user: User = Depends(current_user)) -> Message:
+    return to_api(add_message(get_conversation(id, user), user.username, request.content))
+
+
+# ---------------------------------------------------------------- Tableau de bord (ADMIN)
+@app.get("/api/v1/events", tags=["Tableau de bord"], summary="Journal des événements RabbitMQ (ADMIN)",
+         responses=errors(401, 403))
+def list_events(type: str | None = None, _: User = Depends(admin)) -> list[EventLog]:
+    query = {"eventType": type} if type else {}
+    return [to_api(e) for e in db.events.find(query).sort("receivedAt", -1).limit(100)]
+
+
+@app.get("/api/v1/statistics", tags=["Tableau de bord"], summary="Statistiques (ADMIN)", responses=errors(401, 403))
+def statistics(_: User = Depends(admin)) -> Statistics:
+    by_type = db.events.aggregate([{"$group": {"_id": "$eventType", "count": {"$sum": 1}}}, {"$sort": {"count": -1}}])
+    return Statistics(
+        notifications=db.notifications.count_documents({}),
+        unread=db.notifications.count_documents({"read": False}),
+        conversations=db.conversations.count_documents({}),
+        messages=db.messages.count_documents({}),
+        events=db.events.count_documents({}),
+        eventsByType={e["_id"]: e["count"] for e in by_type},
+    )
+
+
+# ---------------------------------------------------------------- Actuator (lu par Eureka)
+@app.get("/actuator/health", tags=["Actuator"], summary="État du service")
+def health() -> dict[str, str]:
     return {"status": "UP"}
 
 
-@app.get("/actuator/info", tags=["Actuator"], summary="Identifier le service")
-async def info() -> dict[str, dict[str, str]]:
-    return {"app": {"name": "notification-service", "version": "1.0.0", "team": "GenerationZ"}}
+@app.get("/actuator/info", tags=["Actuator"], summary="Informations sur le service")
+def info() -> dict:
+    return {"app": {"name": "notification-service", "version": app.version, "team": "GenerationZ",
+                    "description": "MS5 - Notifications, messagerie et statistiques"}}
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=PORT)
+    uvicorn.run(app, host="0.0.0.0", port=config.PORT)

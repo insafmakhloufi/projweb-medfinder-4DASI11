@@ -1,17 +1,25 @@
 # Frontend
 
-Application React (Vite) : interface patient, pharmacien et administrateur. Elle n'appelle que l'API Gateway (http://localhost:8080) et se connecte via Keycloak.
+Application React (Vite) : interface visiteur, patient, pharmacien et administrateur. Elle appelle seulement l'API Gateway et se connecte avec Keycloak (client public `medfinder-front`, code d'autorisation + PKCE).
 
-## Pages prévues
-| Page | Rôle | Microservice |
+| Page | Rôle | Microservices |
 |---|---|---|
-| Recherche de médicaments et pharmacies | Visiteur | MS2, MS3, MS1 |
-| Mes réservations, mes alertes | Patient | MS4 |
-| Mes notifications | Patient, pharmacien | MS5 |
-| Ma pharmacie, mes stocks, réservations reçues | Pharmacien | MS1, MS3, MS4 |
-| Validation des pharmacies, catalogue, statistiques | Administrateur | MS1, MS2, MS5 |
+| Recherche, disponibilité, génériques | Tous | MS2, MS3, MS1 |
+| Mes réservations, Mes alertes | PATIENT | MS4 |
+| Réservations reçues, Stocks, Ma pharmacie | PHARMACIST | MS4, MS3, MS1 |
+| Pharmacies, Catalogue, Statistiques | ADMIN | MS1, MS2, MS5 |
+| Notifications | Tous les connectés | MS5 |
+| Messages | PATIENT, PHARMACIST | MS5 |
 
-Chaque membre développe les pages de son microservice.
+## Lancer
+- **Avec Docker** : `docker compose up --build -d` dans `Backend`, puis http://localhost:5173. nginx transmet `/api` à la Gateway.
+- **En développement** (Gateway sur 8086, Keycloak sur 8180) : arrêter le conteneur `frontend`, puis `npm install` et `npm run dev`.
 
-## Initialisation
-`npm create vite@latest . -- --template react` puis `npm install` et `npm run dev` (http://localhost:5173).
+## Code
+| Fichier | Rôle |
+|---|---|
+| `src/auth.js` | Connexion Keycloak, rôle de l'utilisateur |
+| `src/api.js` | Appels à la Gateway avec le jeton, messages d'erreur |
+| `src/ui.jsx` | Composants communs : page, formulaire, fenêtre, chargement |
+| `src/App.jsx` | Menu et pages selon le rôle |
+| `src/pages/` | Une page par écran |

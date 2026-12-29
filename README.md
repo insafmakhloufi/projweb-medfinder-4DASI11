@@ -27,20 +27,19 @@ Un patient cherche un médicament : MedFinder lui indique les pharmacies proches
 | Composant | Rôle | Port | Base |
 |---|---|---|---|
 | Frontend (React) | Interface web | 5173 | – |
-| api-gateway | Point d'entrée unique, validation JWT, routage | 8080 | – |
+| api-gateway | Point d'entrée unique, routage, circuit breaker | 8086 | – |
 | eureka-server | Découverte des services | 8761 | – |
-| config-server | Configuration centralisée | 8888 | – |
 | Keycloak | Authentification, rôles PATIENT / PHARMACIST / ADMIN | 8180 | – |
 | pharmacy-service (MS1) | Pharmacies, gardes, recherche par distance | 8081 | MySQL |
-| medicine-service (MS2) | Catalogue, catégories, génériques | 8082 | H2 |
-| stock-service (MS3) | Stocks par pharmacie, réservation d'unités | 8083 | H2 |
+| medicine-service (MS2) | Catalogue, catégories, génériques | 8082 | PostgreSQL |
+| stock-service (MS3) | Stocks par pharmacie, réservation d'unités | 8083 | PostgreSQL |
 | reservation-service (MS4) | Réservations, alertes de retour en stock | 8084 | MySQL |
-| notification-service (MS5) | Notifications, journal d'événements, statistiques | 8085 | MongoDB |
-| RabbitMQ | Événements asynchrones | 5672 / 15672 | – |
+| notification-service (MS5) | Notifications, messagerie, journal d'événements, statistiques (Python, FastAPI) | 8085 | MongoDB |
+| RabbitMQ | Événements asynchrones | 5673 / 15673 | – |
 
 **Communication**
 - Synchrone (OpenFeign + Resilience4j) : MS3 → MS1, MS2 ; MS4 → MS2, MS1, MS3.
-- Asynchrone (RabbitMQ) : `stock.replenished` (MS3 → MS4, MS5), `reservation.events` et `alert.triggered` (MS4 → MS5), `reservation.released` (MS4 → MS3).
+- Asynchrone (RabbitMQ) : `stock.replenished` (MS3 → MS4, MS5), `reservation.*` et `alert.triggered` (MS4 → MS5), `stock.released` (MS4 → MS3), `pharmacy.*` (MS1 → MS3, MS4, MS5).
 
 Le détail (contrats d'API, diagrammes de classes, scénarios, gestion des pannes) est dans [`Documentation/Dossier_technique_MedFinder.pdf`](Documentation/Dossier_technique_MedFinder.pdf) et les diagrammes par microservice dans [`Documentation/Diagrams`](Documentation/Diagrams).
 
@@ -54,14 +53,16 @@ Documentation/  Diagrams/, Presentation/, Dossier_technique_MedFinder.pdf
 
 ## Lancement
 
-Prérequis : Java 17, Maven 3.9, Node 20, Docker Desktop.
+Prérequis : Docker Desktop.
 
-**Tout lancer avec Docker** (fichier `docker-compose.yml` ajouté en semaine 9)
+**Tout lancer avec Docker**
 ```bash
-docker compose up --build
+cd Backend
+docker compose up --build -d
 ```
+Comptes de démonstration (mot de passe = nom) : `patient1`, `pharmacien1`, `pharmacien2`, `admin1`.
 
-**Lancer un service seul (développement)**, dans cet ordre : `config-server`, `eureka-server`, puis les microservices, puis `api-gateway`.
+**Lancer un service seul (développement)**, dans cet ordre : `eureka-server`, puis les microservices, puis `api-gateway`.
 ```bash
 cd Backend/pharmacy-service
 mvn spring-boot:run
@@ -79,8 +80,8 @@ npm run dev
 | http://localhost:5173 | Application |
 | http://localhost:8761 | Tableau de bord Eureka |
 | http://localhost:8180 | Console Keycloak |
-| http://localhost:15672 | Console RabbitMQ |
-| http://localhost:8081/swagger-ui.html | Swagger de MS1 (8082 à 8085 pour les autres) |
+| http://localhost:15673 | Console RabbitMQ |
+| http://localhost:8086/swagger-ui.html | Swagger de tous les microservices, via la Gateway |
 
 ## Gestion de projet
 
