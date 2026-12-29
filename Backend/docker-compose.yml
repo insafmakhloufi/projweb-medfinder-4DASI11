@@ -1,0 +1,150 @@
+# Lancer depuis le dossier Backend : docker compose up --build -d
+# Avant : arrêter Eureka et la Gateway dans IntelliJ, et docker compose down dans stock-service (mêmes ports).
+# Entre conteneurs : nom du service + port interne. Depuis le PC : localhost + port de gauche.
+name: medfinder
+
+services:
+
+  # ================= Infrastructure =================
+  postgres:
+    image: postgres:17
+    container_name: medfinder-postgres
+    ports:
+      - "5434:5432"     # 5432 est souvent déjà pris par PostgreSQL installé sur le PC
+    environment:
+      - POSTGRES_DB=stock_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stock_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mysqldb:
+    image: mysql:8.0
+    container_name: medfinder-mysql
+    ports:
+      - "3307:3306"     # 3306 est souvent déjà pris par XAMPP
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
+      - MYSQL_DATABASE=reservation_db
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 : attend le vrai serveur, pas celui de l'initialisation
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: medfinder-rabbitmq
+    ports:
+      - "5673:5672"     # 5672 et 15672 sont pris par RabbitMQ installé sur le PC
+      - "15673:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    container_name: medfinder-keycloak
+    command: start-dev --http-port=8180 --import-realm
+    ports:
+      - "8180:8180"
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      - KC_HOSTNAME_STRICT=false
+    # le realm medfinder est importé au démarrage
+    volumes:
+      - ./stock-service/docker/keycloak:/opt/keycloak/data/import:ro
+
+  # ================= Spring Cloud =================
+  eureka-server:
+    build: ./eureka-server
+    image: ${DOCKERHUB_USER:-medfinder}/eureka-server:1.0
+    container_name: medfinder-eureka-server
+    ports:
+      - "8761:8761"
+    restart: on-failure
+
+  api-gateway:
+    build: ./api-gateway
+    image: ${DOCKERHUB_USER:-medfinder}/api-gateway:1.0
+    container_name: medfinder-api-gateway
+    ports:
+      - "8086:8086"
+    restart: on-failure
+    depends_on:
+      eureka-server:
+        condition: service_started
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
+
+  # ================= Microservices =================
+  stock-service:
+    build: ./stock-service
+    image: ${DOCKERHUB_USER:-medfinder}/stock-service:1.0
+    container_name: medfinder-stock-service
+    ports:
+      - "8083:8083"
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/stock_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      # issuer = adresse où Postman demande le jeton ; jwk-set = même Keycloak, vu depuis le réseau Docker
+      - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+      # demo : MS1 et MS2 sont simulés. Mettre MEDFINDER_PROFILE=default quand ils seront ajoutés ici
+      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-demo}
+
+  reservation-service:
+    build: ./reservation-service
+    image: ${DOCKERHUB_USER:-medfinder}/reservation-service:1.0
+    container_name: medfinder-reservation-service
+    ports:
+      - "8084:8084"
+    restart: on-failure
+    depends_on:
+      mysqldb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/reservation_db?useSSL=false&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      # issuer = adresse où Postman demande le jeton ; jwk-set = même Keycloak, vu depuis le réseau Docker
+      - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+      # demo : MS1 et MS2 sont simulés. Mettre MEDFINDER_PROFILE=default quand ils seront ajoutés ici
+      - SPRING_PROFILES_ACTIVE=${MEDFINDER_PROFILE:-demo}
+
+volumes:
+  postgres_data:
+  mysql_data:

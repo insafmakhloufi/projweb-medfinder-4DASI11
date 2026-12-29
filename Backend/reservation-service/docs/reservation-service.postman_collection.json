@@ -1,0 +1,1120 @@
+{
+ "info": {
+  "name": "MedFinder - MS4 reservation-service",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Jeton patient1",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('pat', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "patient1"
+      },
+      {
+       "key": "password",
+       "value": "patient1"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Jeton pharmacien1",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('ph1', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "pharmacien1"
+      },
+      {
+       "key": "password",
+       "value": "pharmacien1"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Jeton pharmacien2",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('ph2', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "pharmacien2"
+      },
+      {
+       "key": "password",
+       "value": "pharmacien2"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Stock avant (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('qty', pm.response.json().quantity);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{stock}}/api/v1/stocks/1",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Réserver sans jeton (401)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('401', () => pm.response.to.have.status(401));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "noauth"
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 2\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Réserver en pharmacien (403)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('403', () => pm.response.to.have.status(403));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 2\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Quantité invalide (400)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('400', () => pm.response.to.have.status(400));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 0\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Médicament inconnu (404)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('404', () => pm.response.to.have.status(404));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 99,\n      \"quantity\": 1\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Pharmacie inactive (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 3,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 1\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Stock insuffisant (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 900\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Réserver 2 unités (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));",
+       "pm.collectionVariables.set('resId', pm.response.json().id);",
+       "pm.collectionVariables.set('code', pm.response.json().pickupCode);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 2\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Le stock a baissé de 2 (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.test('quantité - 2', () => pm.expect(pm.response.json().quantity).to.eql(Number(pm.collectionVariables.get('qty')) - 2));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{stock}}/api/v1/stocks/1",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Mes réservations (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/reservations?status=PENDING",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Autre pharmacien refusé (403)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('403', () => pm.response.to.have.status(403));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/reservations/{{resId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph2}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Modifier : 3 unités (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PUT",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 3\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Annuler (204)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('204', () => pm.response.to.have.status(204));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "DELETE",
+    "header": [],
+    "url": "{{base}}/api/v1/reservations/{{resId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Annuler deux fois (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "DELETE",
+    "header": [],
+    "url": "{{base}}/api/v1/reservations/{{resId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Le stock est rendu (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.test('quantité de départ', () => pm.expect(pm.response.json().quantity).to.eql(Number(pm.collectionVariables.get('qty'))));"
+      ]
+     }
+    },
+    {
+     "listen": "prerequest",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "setTimeout(() => {}, 6000); // laisse le temps à RabbitMQ"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{stock}}/api/v1/stocks/1",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Nouvelle réservation (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));",
+       "pm.collectionVariables.set('resId', pm.response.json().id);",
+       "pm.collectionVariables.set('code', pm.response.json().pickupCode);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 1,\n      \"quantity\": 1\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Réservations reçues (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/reservations?pharmacyId=1&status=PENDING",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Prête avant acceptation (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}/status",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"status\": \"READY\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Accepter (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}/status",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"status\": \"ACCEPTED\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Prête (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}/status",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"status\": \"READY\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Retrait, mauvais code (400)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('400', () => pm.response.to.have.status(400));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}/status",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"pickupCode\": \"MF-FAUX\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Retrait, bon code (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/reservations/{{resId}}/status",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"pickupCode\": \"{{code}}\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Créer une alerte (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));",
+       "pm.collectionVariables.set('alertId', pm.response.json().id);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/alerts",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"medicineId\": 3,\n  \"pharmacyId\": 1\n}"
+    }
+   }
+  },
+  {
+   "name": "Alerte en double (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/alerts",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"medicineId\": 3,\n  \"pharmacyId\": 1\n}"
+    }
+   }
+  },
+  {
+   "name": "Réapprovisionner dans MS3 (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{stock}}/api/v1/stocks/3/movements",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"type\": \"RESTOCK\",\n  \"quantity\": 5,\n  \"reference\": \"BL-MS4\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Alerte déclenchée (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.test('TRIGGERED', () => pm.expect(pm.response.json().find(a => a.id == pm.collectionVariables.get('alertId')).status).to.eql('TRIGGERED'));"
+      ]
+     }
+    },
+    {
+     "listen": "prerequest",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "setTimeout(() => {}, 3000); // laisse le temps à RabbitMQ"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/alerts",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Alerte inconnue (404)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('404', () => pm.response.to.have.status(404));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "DELETE",
+    "header": [],
+    "url": "{{base}}/api/v1/alerts/999999",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "variable": [
+  {
+   "key": "base",
+   "value": "http://localhost:8086"
+  },
+  {
+   "key": "stock",
+   "value": "http://localhost:8086"
+  },
+  {
+   "key": "keycloak",
+   "value": "http://localhost:8180"
+  },
+  {
+   "key": "pat",
+   "value": ""
+  },
+  {
+   "key": "ph1",
+   "value": ""
+  },
+  {
+   "key": "ph2",
+   "value": ""
+  },
+  {
+   "key": "resId",
+   "value": ""
+  },
+  {
+   "key": "code",
+   "value": ""
+  },
+  {
+   "key": "qty",
+   "value": ""
+  },
+  {
+   "key": "alertId",
+   "value": ""
+  }
+ ]
+}
