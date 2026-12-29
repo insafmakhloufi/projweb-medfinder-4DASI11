@@ -3,7 +3,7 @@
 
 | Responsable | Port | Base |
 |---|---|---|
-| Abdelhamid Ayadi | 8082 | H2 |
+| Abdelhamid Ayadi | 8082 | PostgreSQL |
 
 ## Rôle
 Médicaments et catégories, recherche par nom ou molécule active, génériques, indication d'ordonnance.
@@ -13,16 +13,20 @@ Médicaments et catégories, recherche par nom ou molécule active, génériques
 - Événements : Aucun (service de référence).
 
 ## Contrat d'API
-| Verbe | Endpoint | Codes |
-|---|---|---|
-| GET | `/api/v1/medicines?q=&page=` | 200 |
-| GET | `/api/v1/medicines/{id}` | 200, 404 |
-| GET | `/api/v1/medicines/{id}/alternatives` | 200, 404 |
-| POST | `/api/v1/medicines` | 201, 400, 409 |
-| PUT | `/api/v1/medicines/{id}` | 200, 404 |
-| DELETE | `/api/v1/medicines/{id}` | 204, 404 |
-| GET | `/api/v1/categories` | 200 |
-| POST | `/api/v1/categories` | 201, 409 |
+| Verbe | Endpoint | Accès | Codes |
+|---|---|---|---|
+| GET | `/api/v1/medicines?q=&categoryId=&page=&size=` | public | 200 |
+| GET | `/api/v1/medicines/{id}` | public | 200, 404 |
+| GET | `/api/v1/medicines/{id}/alternatives` | public | 200, 404 |
+| POST | `/api/v1/medicines` | ADMIN | 201, 400, 401, 403, 404, 409 |
+| PUT | `/api/v1/medicines/{id}` | ADMIN | 200, 400, 401, 403, 404, 409 |
+| DELETE | `/api/v1/medicines/{id}` | ADMIN | 204, 401, 403, 404 |
+| GET | `/api/v1/categories`, `/api/v1/categories/{id}` | public | 200, 404 |
+| POST | `/api/v1/categories` | ADMIN | 201, 400, 401, 403, 409 |
+| PUT | `/api/v1/categories/{id}` | ADMIN | 200, 400, 401, 403, 404, 409 |
+| DELETE | `/api/v1/categories/{id}` | ADMIN | 204, 401, 403, 404, 409 |
+
+stock-service et reservation-service lisent `id` et `name` dans `GET /api/v1/medicines/{id}` : ne pas les renommer.
 
 ## Diagrammes
 - [Cas d'utilisation](../../Documentation/Diagrams/MS2-Medicaments/cas-utilisation.png)
@@ -30,11 +34,16 @@ Médicaments et catégories, recherche par nom ou molécule active, génériques
 - [Séquence](../../Documentation/Diagrams/MS2-Medicaments/sequence.png)
 - [Architecture](../../Documentation/Diagrams/MS2-Medicaments/architecture.png)
 
-## Initialisation
-Créer le projet sur https://start.spring.io : Maven, Java 17, Spring Boot 3.x, group `com.medfinder`, artifact `medicine-service`.
+## Lancer avec Docker
+Depuis le dossier `Backend`, medicine-service avec sa base, Eureka, la Gateway et Keycloak :
 
-Dépendances : Spring Web, Spring Data JPA, H2 Database, Validation, Eureka Discovery Client, Config Client, OAuth2 Resource Server.
+```bash
+docker compose up --build -d medicine-service api-gateway
+```
 
-Dans `application.properties` : `spring.application.name=medicine-service`, `server.port=8082`, `spring.config.import=optional:configserver:http://localhost:8888`.
-
-Lancement : `mvn spring-boot:run` puis http://localhost:8082/swagger-ui.html
+## Tests
+```bash
+mvnw.cmd clean test      # sans aucun outil démarré
+```
+Swagger via la Gateway : http://localhost:8086/swagger-ui.html, puis choisir medicine-service.
+Collection Postman : `docs/medicine-service.postman_collection.json`
