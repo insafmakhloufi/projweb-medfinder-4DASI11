@@ -1,0 +1,27 @@
+# CI du front-end : construit l'application React et son image nginx
+name: frontend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # npm ci et vite build sont lancés dans le Dockerfile
+      - run: docker build -t frontend:ci Frontend

@@ -147,6 +147,8 @@ services:
       - DB_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
       - RABBITMQ_HOST=rabbitmq
       - KEYCLOAK_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+      # vide : OpenFeign trouve medicine-service par son nom dans Eureka
+      - MEDICINE_SERVICE_URL=
       # pharmacies de démo, chargées après la création des tables
       - SPRING_JPA_DEFERDATASOURCEINITIALIZATION=true
       - SPRING_SQL_INIT_MODE=always
