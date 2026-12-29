@@ -1,0 +1,44 @@
+# CI de notification-service : à chaque push, GitHub lance les tests puis construit l'image Docker
+name: notification-service CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Backend/notification-service/**"
+      - ".github/workflows/notification-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Backend/notification-service/**"
+      - ".github/workflows/notification-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests Python
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend/notification-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: Backend/notification-service/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+
+  docker:
+    name: Image Docker
+    # seulement si les tests passent
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t notification-service:ci Backend/notification-service
