@@ -26,13 +26,8 @@ public class OpenApiConfig {
                         .description("API REST de gestion des stocks par pharmacie et réservation d'unités.")
                         .contact(new Contact()
                                 .name("Jihed Khlifi — Groupe Gen Z (4DASI11)")))
-                .servers(List.of(
-                        new Server()
-                                .url("http://localhost:8083")
-                                .description("Accès direct (stock-service)"),
-                        new Server()
-                                .url("http://localhost:8086")
-                                .description("Via API Gateway")))
+                // Adresse relative : "Try it out" passe par la Gateway si Swagger est ouvert depuis la Gateway
+                .servers(List.of(new Server().url("/").description("Adresse actuelle")))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
                                 .name(SECURITY_SCHEME_NAME)

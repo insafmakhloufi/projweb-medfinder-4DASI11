@@ -1,0 +1,81 @@
+# stock-service et tout ce qu'il lui faut : docker compose up --build -d
+# Entre conteneurs : nom du service + port interne. Depuis le PC : localhost + port de gauche.
+name: medfinder-stock
+
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: stock-postgres
+    ports:
+      - "5433:5432"     # 5432 est souvent déjà pris par PostgreSQL installé sur le PC
+    environment:
+      - POSTGRES_DB=stock_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - stock_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stock_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: stock-rabbitmq
+    ports:
+      - "5673:5672"     # 5672 et 15672 sont déjà pris si RabbitMQ est installé sur le PC
+      - "15673:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    container_name: stock-keycloak
+    command: start-dev --http-port=8180 --import-realm
+    ports:
+      - "8180:8180"
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+      - KC_HOSTNAME_STRICT=false
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro     # realm medfinder importé au démarrage
+
+  stock-service:
+    build: .
+    image: ${DOCKERHUB_USER:-medfinder}/stock-service:1.0
+    container_name: stock-service
+    ports:
+      - "8083:8083"
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/stock_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      # issuer = adresse où Postman demande le jeton ; jwk-set = même Keycloak, vu depuis le réseau Docker
+      - KEYCLOAK_ISSUER=http://localhost:8180/realms/medfinder
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8180/realms/medfinder/protocol/openid-connect/certs
+      # Eureka et la Gateway restent sur le PC (IntelliJ) ; sans Eureka, le service marche quand même
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://host.docker.internal:8761/eureka
+      - EUREKA_INSTANCE_PREFERIPADDRESS=false
+      - EUREKA_INSTANCE_HOSTNAME=localhost
+      # demo : MS1 et MS2 sont simulés
+      - SPRING_PROFILES_ACTIVE=demo
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  stock_pg_data:

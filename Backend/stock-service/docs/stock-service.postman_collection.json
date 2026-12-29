@@ -1,0 +1,645 @@
+{
+ "info": {
+  "name": "MedFinder - MS3 stock-service",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Jeton pharmacien1",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('ph1', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "pharmacien1"
+      },
+      {
+       "key": "password",
+       "value": "pharmacien1"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Jeton pharmacien2",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('ph2', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "pharmacien2"
+      },
+      {
+       "key": "password",
+       "value": "pharmacien2"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Jeton patient1",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));",
+       "pm.collectionVariables.set('pat', pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "password"
+      },
+      {
+       "key": "client_id",
+       "value": "medfinder-client"
+      },
+      {
+       "key": "client_secret",
+       "value": "medfinder-dev-secret"
+      },
+      {
+       "key": "username",
+       "value": "patient1"
+      },
+      {
+       "key": "password",
+       "value": "patient1"
+      }
+     ]
+    },
+    "url": "{{keycloak}}/realms/medfinder/protocol/openid-connect/token"
+   }
+  },
+  {
+   "name": "Disponibilité publique (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/stocks?medicineId=1",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Détail public (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/stocks/1",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Ajouter sans jeton (401)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('401', () => pm.response.to.have.status(401));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "noauth"
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 4,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Ajouter en patient (403)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('403', () => pm.response.to.have.status(403));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 4,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Ajouter dans la pharmacie d'un autre (403)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('403', () => pm.response.to.have.status(403));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph2}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 4,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Ajouter (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));",
+       "pm.collectionVariables.set('stockId', pm.response.json().id);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 4,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Ajouter un doublon (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 4,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Médicament inconnu (404)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('404', () => pm.response.to.have.status(404));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"pharmacyId\": 1,\n  \"medicineId\": 99,\n  \"quantity\": 20,\n  \"price\": 7.5,\n  \"alertThreshold\": 5\n}"
+    }
+   }
+  },
+  {
+   "name": "Modifier la quantité (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "PATCH",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks/{{stockId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"quantity\": 15\n}"
+    }
+   }
+  },
+  {
+   "name": "Réapprovisionner (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/api/v1/stocks/{{stockId}}/movements",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"type\": \"RESTOCK\",\n  \"quantity\": 30,\n  \"reference\": \"BL-001\"\n}"
+    }
+   }
+  },
+  {
+   "name": "Réserver (MS4) (201)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('201', () => pm.response.to.have.status(201));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/internal/v1/stocks/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"reference\": \"CMD-{{$guid}}\",\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 4,\n      \"quantity\": 2\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Réserver trop (409)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('409', () => pm.response.to.have.status(409));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{base}}/internal/v1/stocks/reservations",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{pat}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"reference\": \"CMD-{{$guid}}\",\n  \"pharmacyId\": 1,\n  \"lines\": [\n    {\n      \"medicineId\": 4,\n      \"quantity\": 900\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "Historique (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('200', () => pm.response.to.have.status(200));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/api/v1/stocks/{{stockId}}/movements",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Supprimer (204)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test('204', () => pm.response.to.have.status(204));"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "DELETE",
+    "header": [],
+    "url": "{{base}}/api/v1/stocks/{{stockId}}",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{ph1}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "variable": [
+  {
+   "key": "base",
+   "value": "http://localhost:8083"
+  },
+  {
+   "key": "keycloak",
+   "value": "http://localhost:8099"
+  },
+  {
+   "key": "ph1",
+   "value": ""
+  },
+  {
+   "key": "ph2",
+   "value": ""
+  },
+  {
+   "key": "pat",
+   "value": ""
+  },
+  {
+   "key": "stockId",
+   "value": ""
+  }
+ ]
+}
