@@ -1,0 +1,78 @@
+# Base de stock-service. Identifiants de démonstration.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: medfinder
+stringData:
+  username: postgres
+  password: postgres
+---
+# Disque de la base : les données restent si le pod est recréé
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: medfinder
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: medfinder
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # jamais deux PostgreSQL sur le même disque
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: stock_db
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: postgres-secret, key: username}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-secret, key: password}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres, -d, stock_db]
+            periodSeconds: 5
+            timeoutSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: medfinder
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432

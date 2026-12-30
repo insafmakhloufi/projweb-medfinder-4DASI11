@@ -1,0 +1,5 @@
+# Espace séparé pour tout supprimer d'un coup : kubectl delete namespace medfinder
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medfinder

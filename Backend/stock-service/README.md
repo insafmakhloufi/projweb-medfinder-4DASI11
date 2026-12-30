@@ -10,7 +10,7 @@ Jihed khlifi
 | Responsable | Ferdaouas Oueslati |
 | Port principal | 8083 |
 | Port deuxième instance (test) | 8093 |
-| Base de données | H2 |
+| Base de données | PostgreSQL (H2 pour les tests) |
 | API Gateway | 8086 |
 | Eureka Server | 8761 |
 
@@ -35,7 +35,7 @@ prévu du microservice.
 - Spring Cloud LoadBalancer
 - Resilience4j
 - Spring Boot Actuator
-- H2 Database
+- PostgreSQL, H2 pour les tests
 - Maven
 - Postman
 
@@ -295,6 +295,28 @@ et la suppression. Lancement : `mvn test`.
 
 À venir : vérification de la pharmacie et du médicament via OpenFeign (semaine 6),
 mouvements de stock et réservation atomique des unités.
+
+## 14. Déploiement cloud et Kubernetes
+
+- Image publique : `docker pull jihed20044/stock-service:1.0`
+- Test dans le cloud : GitHub Codespaces
+- Kubernetes : manifestes dans `k8s/` (PostgreSQL, RabbitMQ, stock-service)
+
+```bash
+kubectl apply -f k8s/
+kubectl config set-context --current --namespace=medfinder
+kubectl rollout status deployment/stock-service --timeout=10m
+kubectl scale deployment stock-service --replicas=3
+kubectl get pods
+```
+
+| Notion | Où |
+|---|---|
+| Orchestration | Le Deployment garde le nombre de pods demandé |
+| Load balancing | Le Service répartit les requêtes ; `/actuator/info` donne le nom du pod |
+| Tolérance aux pannes | Pod supprimé : recréé. Sondes liveness et readiness |
+
+API : http://localhost:8093/api/v1/stocks?medicineId=1
 
 ## Conclusion
 
