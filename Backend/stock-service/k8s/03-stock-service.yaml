@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock-service
+  namespace: medfinder
+spec:
+  # 1 pod pour créer les tables, puis : kubectl scale deployment stock-service --replicas=3
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stock-service
+  template:
+    metadata:
+      labels:
+        app: stock-service
+    spec:
+      enableServiceLinks: false     # sinon RABBITMQ_PORT=tcp://... remplacerait le port 5672
+      initContainers:
+        - name: attendre-postgres
+          image: postgres:17
+          command: [sh, -c, "until pg_isready -h postgres -U postgres -d stock_db; do sleep 2; done"]
+      containers:
+        - name: stock-service
+          image: jihed20044/stock-service:1.0
+          imagePullPolicy: IfNotPresent
+          # nom du pod visible dans /actuator/info, pour voir le load balancing
+          args: ["--info.app.pod=$(POD_NAME)"]
+          ports:
+            - containerPort: 8083
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: JAVA_TOOL_OPTIONS
+              value: -Xmx256m
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/stock_db
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef: {name: postgres-secret, key: username}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-secret, key: password}
+            - name: SPRING_RABBITMQ_HOST
+              value: rabbitmq
+            # le Service Kubernetes remplace Eureka ; MS1 et MS2 sont simulés
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: SPRING_PROFILES_ACTIVE
+              value: demo
+            # clés publiques du Keycloak de Docker Compose, utiles seulement pour les requêtes avec jeton
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
+              value: http://host.docker.internal:8180/realms/medfinder/protocol/openid-connect/certs
+          resources:
+            requests: {cpu: 100m, memory: 300Mi}
+            limits: {memory: 700Mi}
+          # laisse jusqu'à 5 minutes au démarrage
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 5
+            failureThreshold: 60
+          # ne répond plus : le conteneur est redémarré
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # pas prêt : le pod ne reçoit plus de requêtes
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8083}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # le temps que le Service arrête d'envoyer des requêtes au pod supprimé
+          lifecycle:
+            preStop:
+              exec:
+                command: [sh, -c, "sleep 5"]
+---
+# Adresse unique devant tous les pods : c'est lui qui répartit les requêtes
+apiVersion: v1
+kind: Service
+metadata:
+  name: stock-service
+  namespace: medfinder
+spec:
+  type: LoadBalancer
+  selector:
+    app: stock-service
+  ports:
+    - port: 8093            # http://localhost:8093 ; 8083 est pris par Docker Compose
+      targetPort: 8083
